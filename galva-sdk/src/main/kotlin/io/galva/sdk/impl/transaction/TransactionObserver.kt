@@ -12,7 +12,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Reports the device's newest Play purchase to `POST /v1/transactions/observe`, so Galva can join
+ * Reports the device's newest Play purchase of each product to `POST /v1/transactions/observe`, so Galva can join
  * store notifications for it to the current user, including purchases made by the app's own paywall
  * or another billing SDK. The counterpart of iOS's `StoreKitTransactionObserver`.
  *
@@ -20,8 +20,9 @@ import kotlinx.coroutines.sync.withLock
  *   purchase in an in-app message completes through any billing layer ([onTransactionCompleted]),
  *   and from the account's current purchases ([sweep]) on every app entry and on
  *   `Galva.reconcileTransactions()`.
- * - Only the newest purchase in the PURCHASED state is sent; pending ones are skipped.
- * - A purchase is reported once per process. [reset] (on logout) lets the new anonymous user report
+ * - For each product id, only the newest purchase in the PURCHASED state is sent, so several
+ *   active subscriptions are all reported in one request; pending purchases are skipped.
+ * - Each purchase is reported once per process. [reset] (on logout) lets the new anonymous user report
  *   it again; a report that fails is retried on the next app entry.
  * - Nothing is read or sent while the user is opted out.
  */
@@ -57,26 +58,28 @@ internal class TransactionObserver(
             logger.debug { "transactions observe skipped (opted out)" }
             return@withLock
         }
-        val latest = latestPurchased(purchases)
-        if (latest == null) {
+        val latest = latestPurchasedPerProduct(purchases)
+        if (latest.isEmpty()) {
             logger.debug { "transactions observe: no purchased transaction ($trigger)" }
             return@withLock
         }
-        val key = "${latest.orderId}|${latest.purchaseToken}"
-        if (key in reported) {
-            logger.debug { "transactions observe: ${latest.orderId} already reported ($trigger)" }
+        val pending = latest.filter { it.key !in reported }
+        if (pending.isEmpty()) {
+            logger.debug { "transactions observe: ${latest.joinToString { it.orderId.toString() }} already reported ($trigger)" }
             return@withLock
         }
         val user = identity()?.takeUnless { it.isEmpty() } ?: return@withLock
         val request = ObserveTransactionsRequest(
             anonymousId = user.anonymousId,
             endUserId = user.userId,
-            transactions = listOf(ObservedTransaction(latest.orderId, latest.purchaseToken)),
+            transactions = pending.map { ObservedTransaction(it.orderId, it.purchaseToken) },
         )
         when (val result = service.observeTransactions(request)) {
             is ServiceResult.Success -> {
-                reported += key
-                logger.info { "Transaction observed: ${latest.orderId ?: "no order id"} ($trigger)" }
+                pending.forEach { reported += it.key }
+                logger.info {
+                    "Transactions observed: ${pending.joinToString { it.orderId ?: "no order id" }} ($trigger)"
+                }
             }
             is ServiceResult.Error ->
                 logger.info { "transactions observe skipped (offline?); retried on the next app entry" }
@@ -88,8 +91,23 @@ internal class TransactionObserver(
     }
 
     internal companion object {
-        /** The newest purchase in the PURCHASED state, or null. */
-        fun latestPurchased(purchases: List<PlayTransaction>): PlayTransaction? =
-            purchases.filter { it.purchased }.maxByOrNull { it.purchaseTime }
+        private val PlayTransaction.key get() = "$orderId|$purchaseToken"
+
+        /**
+         * The newest purchase in the PURCHASED state for each product id, oldest first, each
+         * purchase once. A multi-product purchase competes under every product it lists; a
+         * purchase without product ids stands on its own.
+         */
+        fun latestPurchasedPerProduct(purchases: List<PlayTransaction>): List<PlayTransaction> =
+            purchases
+                .filter { it.purchased }
+                .flatMap { purchase ->
+                    purchase.productIds.ifEmpty { listOf("token:${purchase.purchaseToken}") }.map { it to purchase }
+                }
+                .groupBy({ it.first }, { it.second })
+                .values
+                .map { group -> group.maxBy { it.purchaseTime } }
+                .distinctBy { it.purchaseToken }
+                .sortedBy { it.purchaseTime }
     }
 }
