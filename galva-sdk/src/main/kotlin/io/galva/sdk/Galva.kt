@@ -185,7 +185,7 @@ public class Galva @VisibleForTesting internal constructor(
     }
 
     /**
-     * Reports the device's newest Play purchase to Galva now, instead of on the next app entry.
+     * Reports the device's newest Play purchase of each product to Galva now, instead of on the next app entry.
      *
      * Galva links each Play purchase to the user who made it. It reports purchases made in its
      * in-app messages right away, and the account's purchases every time the app comes to the
