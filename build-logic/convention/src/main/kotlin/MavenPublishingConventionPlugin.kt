@@ -92,6 +92,17 @@ class MavenPublishingConventionPlugin : Plugin<Project> {
                         rootProject.layout.buildDirectory.dir("repo")
                     )    // → build/repo/
                 }
+                // GitHub Packages, for testing snapshots before a Maven Central release:
+                // ./gradlew publishAllPublicationsToGitHubPackagesRepository
+                // Credentials: gpr.user / gpr.token Gradle properties, or GITHUB_ACTOR / GITHUB_TOKEN.
+                maven {
+                    name = "GitHubPackages"
+                    url = uri("https://maven.pkg.github.com/Galva-io/galva-android")
+                    credentials {
+                        username = stringProperty("gpr.user") ?: System.getenv("GITHUB_ACTOR") ?: ""
+                        password = stringProperty("gpr.token") ?: System.getenv("GITHUB_TOKEN") ?: ""
+                    }
+                }
             }
         }
     }
@@ -110,12 +121,14 @@ class MavenPublishingConventionPlugin : Plugin<Project> {
             taskNames.any { it.contains("publishallpublicationstomavencentralrepository", ignoreCase = true) } -> "mavenCentral"
             taskNames.any { it.contains("publishToMavenCentral", ignoreCase = true) } -> "mavenCentral"
             taskNames.any { it.contains("publishAndReleaseToMavenCentral", ignoreCase = true) } -> "mavenCentral"
+            taskNames.any { it.contains("ToGitHubPackagesRepository", ignoreCase = true) } -> "githubPackages"
             else -> "local"
         }
     }
     private fun publishTargetToEnv(target: String): String = when (target) {
         "mavenLocal" -> "DEVELOPMENT"
         "mavenCentral" -> "PRODUCTION"
+        "githubPackages" -> "PRODUCTION"
         else -> "DEVELOPMENT"
     }
 }

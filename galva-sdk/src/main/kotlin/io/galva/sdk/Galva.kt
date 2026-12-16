@@ -185,7 +185,7 @@ public class Galva @VisibleForTesting internal constructor(
     }
 
     /**
-     * Reports the device's newest Play purchase to Galva now, instead of on the next app entry.
+     * Reports the device's newest Play purchase of each product to Galva now, instead of on the next app entry.
      *
      * Galva links each Play purchase to the user who made it. It reports purchases made in its
      * in-app messages right away, and the account's purchases every time the app comes to the
@@ -268,7 +268,13 @@ public class Galva @VisibleForTesting internal constructor(
     /** A purchase completed in an in-app message, through Galva's or the app's billing client. */
     internal fun reportTransaction(transaction: GalvaTransaction) {
         val observer = _transactionObserver ?: return
-        val purchase = PlayTransaction(transaction.orderId, transaction.purchaseToken, transaction.purchaseTime, purchased = true)
+        val purchase = PlayTransaction(
+            transaction.orderId,
+            transaction.purchaseToken,
+            transaction.purchaseTime,
+            purchased = true,
+            productIds = listOf(transaction.productId),
+        )
         galvaScope.launch { observer.onTransactionCompleted(purchase) }
     }
 
@@ -700,7 +706,7 @@ public class Galva @VisibleForTesting internal constructor(
         channel.trySend(GalvaEvent.Logout)
     }
 
-    /** On every app entry and [reconcileTransactions]: reports the account's newest Play purchase, off the event queue. */
+    /** On every app entry and [reconcileTransactions]: reports the account's newest Play purchase of each product, off the event queue. */
     private fun sweepTransactions() {
         val observer = _transactionObserver ?: return
         val purchases = _playPurchases ?: return

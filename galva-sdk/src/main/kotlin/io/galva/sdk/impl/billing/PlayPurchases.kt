@@ -17,6 +17,8 @@ internal data class PlayTransaction(
     val purchaseTime: Long,
     /** `Purchase.PurchaseState.PURCHASED`, as opposed to pending. */
     val purchased: Boolean,
+    /** The purchase's product ids; more than one for a multi-product purchase. */
+    val productIds: List<String> = emptyList(),
 )
 
 internal fun Purchase.toPlayTransaction() = PlayTransaction(
@@ -24,6 +26,7 @@ internal fun Purchase.toPlayTransaction() = PlayTransaction(
     purchaseToken = purchaseToken,
     purchaseTime = purchaseTime,
     purchased = purchaseState == Purchase.PurchaseState.PURCHASED,
+    productIds = products,
 )
 
 /** The Play account's purchases, as Galva's own billing client sees them. */

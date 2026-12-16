@@ -458,7 +458,7 @@ Purchases started inside a Galva message are acknowledged by Galva's backend, so
 So Galva can attribute every subscription to the right user, the SDK reports Play purchases (order id and purchase token) with the current user's ids, once per purchase and user:
 
 - purchases made in Galva's in-app messages, right away, whichever billing layer ran them;
-- the account's newest completed purchase each time the app comes to the foreground, which covers purchases from your own paywall or another billing SDK.
+- the account's newest completed purchase of each product each time the app comes to the foreground, which covers purchases from your own paywall or another billing SDK.
 
 To report a purchase from your own paywall right away instead of on the next app entry, call `Galva.instance.reconcileTransactions()` once your billing code has completed it (for example in your `onPurchasesUpdated`), or from a "Restore purchases" action. The RevenueCat package does this for you whenever RevenueCat reports a purchase. Nothing is sent while the user is [opted out](#privacy-and-opt-out).
 
