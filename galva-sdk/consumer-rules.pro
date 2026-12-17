@@ -105,3 +105,16 @@
 -keepclassmembers class io.galva.iam.bridge.JSBridge {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# ============================================================================
+# PLAY BILLING — looked up by name, so R8 can't see these uses
+# ============================================================================
+# PlayBillingVersion finds the app's Play Billing version with Class.forName. Renamed or removed,
+# the SDK takes the app for one without Play Billing 8.0+ and turns its billing off.
+-keep class com.android.billingclient.api.BillingClient
+-keep class com.android.billingclient.api.QueryProductDetailsResult
+
+# BillingCompat calls this by reflection; without it the billing client doesn't reconnect by itself.
+-keepclassmembers class com.android.billingclient.api.BillingClient$Builder {
+    com.android.billingclient.api.BillingClient$Builder enableAutoServiceReconnection();
+}
